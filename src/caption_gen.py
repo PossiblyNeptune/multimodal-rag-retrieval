@@ -200,12 +200,12 @@ def gen_video_caption(video_id):
     if not os.path.exists(vpath):
         return None
 
-    frames = frames_to_b64(vpath, n=5)
+    frames = frames_to_b64(vpath, n=12)
     if len(frames) < 2:
         return None
 
     prompt = (
-        "5 frames in order from a video. Describe only the motion and actions. 1-2 sentences."
+        "12 frames in order from a video. Describe only the motion and actions. 3-4 sentences."
     )
     return ollama(MODEL_VLM, prompt, images_b64=frames)
 
@@ -218,7 +218,7 @@ def gen_image_caption(video_id):
 
     prompt = (
         "Describe the static objects, colors, and scene layout in this image. "
-        "No actions or movement. 1-2 sentences."
+        "No actions or movement. 3-4 sentences."
     )
     return ollama(MODEL_VLM, prompt, images_b64=[img_to_b64(kpath)])
 
@@ -235,7 +235,7 @@ def gen_text_caption(video_id):
         f"{numbered}\n\n"
         "Synthesise these into ONE concise caption that captures the shared meaning "
         "and key details. Do not add anything not in the captions above. "
-        "Write exactly 1-2 sentences."
+        "Write exactly 3-4 sentences."
     )
     return ollama(MODEL_TEXT, prompt)
 
@@ -282,10 +282,11 @@ def gen_audio_caption(video_id):
 
     # Both exist → deepseek merges
     merge_prompt = (
-        f"Combine these two audio observations into one coherent 1-2 sentence description:\n\n"
+        f"Combine these two audio observations into one coherent 3-4 sentence description:\n\n"
         f"Speech transcription: \"{transcript}\"\n"
         f"Background sounds: \"{sound_desc}\"\n\n"
-        "Write a single unified description that can slightly emphasise speech if available of the audio content."
+        "Write a single unified description that can slightly emphasise words being said (if available) of the audio content. "
+        "Don't include phrases like the spectrometer shows or the audio shows, only describe the audio features in a human like way and in simple language"
     )
     merged = ollama(MODEL_TEXT, merge_prompt)
     return merged if merged else f"{sound_desc}. Speech: \"{transcript}\""
