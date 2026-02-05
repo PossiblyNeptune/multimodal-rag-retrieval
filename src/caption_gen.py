@@ -285,8 +285,8 @@ def gen_audio_caption(video_id):
         f"Combine these two audio observations into one coherent 3-4 sentence description:\n\n"
         f"Speech transcription: \"{transcript}\"\n"
         f"Background sounds: \"{sound_desc}\"\n\n"
-        "Write a single unified description that can slightly emphasise words being said (if available) of the audio content. "
-        "Don't include phrases like the spectrometer shows or the audio shows, only describe the audio features in a human like way and in simple language"
+        "Write a single unified description that can slightly emphasise words being said (if available) of the audio content. You can include what kind of voice it is, like man/woman or deep or high pitched if applicable "
+        "Don't include phrases like the spectogram shows or the audio shows, only describe the audio in a human like way and in simple language."
     )
     merged = ollama(MODEL_TEXT, merge_prompt)
     return merged if merged else f"{sound_desc}. Speech: \"{transcript}\""
