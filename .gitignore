@@ -2,7 +2,7 @@ videos/
 extracted/
 features/
 models/
-src\train.py
-src\retrieval_engine.py
-src\prepare_training_data.py
-src\3_evaluate.py
+src/train.py
+src/retrieval_engine.py
+src/prepare_training_data.py
+src/3_evaluate.py
