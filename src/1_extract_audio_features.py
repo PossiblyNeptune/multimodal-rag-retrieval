@@ -34,44 +34,63 @@ def extract_audio_features_simple(audio_paths, target_dim=512):
     
     return np.array(batch_features)
 
+def project_to_512(features_1024):
+    """Project 1024-dim features to 512-dim using PCA-like approach"""
+    # Simple approach: weighted combination of first and second half
+    if features_1024.shape[1] == 1024:
+        # Average first and second 512 dims, then add some interaction
+        first_half = features_1024[:, :512]
+        second_half = features_1024[:, 512:]
+        combined = (first_half + second_half) / 2
+        # L2 normalize
+        norms = np.linalg.norm(combined, axis=1, keepdims=True)
+        combined = combined / np.where(norms == 0, 1, norms)
+        return combined
+    elif features_1024.shape[1] > 512:
+        # Truncate to 512
+        return features_1024[:, :512]
+    else:
+        # Pad if too small
+        padding = 512 - features_1024.shape[1]
+        return np.pad(features_1024, ((0, 0), (0, padding)), mode='constant')
+
 def main():
     Path(OUTPUT_FILE).parent.mkdir(parents=True, exist_ok=True)
     audio_files = sorted(list(Path(AUDIO_DIR).glob("*.wav")))
     
     if not audio_files:
-        print(f"❌ Error: No audio files found in {AUDIO_DIR}")
+        print(f"ERROR: No audio files found in {AUDIO_DIR}")
         return
 
-    print(f"🚀 Found {len(audio_files)} files. Using device: {DEVICE}")
+    print(f"INFO: Found {len(audio_files)} files. Using device: {DEVICE}")
 
-    # 1. Initialize Model & Detect Dimension
+    # 1. Initialize Model (output will be projected to 512-dim)
     use_clap = False
     clap_model = None
-    feature_dim = 512 # Default fallback
 
     try:
         from msclap import CLAP
-        print("🛠️ Loading Microsoft CLAP model...")
+        print("[INFO] Loading Microsoft CLAP model...")
         clap_model = CLAP(version='2023', use_cuda=(DEVICE == 'cuda'))
         use_clap = True
         
-        # PRO TIP: Run one dummy file to find the actual dimension
-        print("🔍 Detecting model output dimension...")
+        # Detect output dimension (will be handled by projection if needed)
+        print("[INFO] Detecting model output dimension...")
         with torch.no_grad():
             dummy_feat = clap_model.get_audio_embeddings([str(audio_files[0])])
-            feature_dim = dummy_feat.shape[1]
-        print(f"✅ Detected Feature Dimension: {feature_dim}")
+            output_dim = dummy_feat.shape[1]
+        print(f"[SUCCESS] CLAP outputs {output_dim}d -> Will project to 512d for consistency")
         
     except ImportError:
-        print("⚠️ msclap not found. Falling back to MFCC (512 dims).")
+        print("[WARNING] msclap not found. Using MFCC fallback (512 dims).")
     except Exception as e:
-        print(f"⚠️ CLAP init failed: {e}. Falling back to MFCC.")
+        print(f"[WARNING] CLAP init failed: {e}. Using MFCC fallback.")
         use_clap = False
 
     # 2. Process and Save Directly to HDF5
     with h5py.File(OUTPUT_FILE, 'w') as f:
-        # We now use the 'feature_dim' we detected!
-        dset = f.create_dataset('features', (len(audio_files), feature_dim), dtype='float32')
+        # Always use 512 dims for consistency with other modalities
+        dset = f.create_dataset('features', (len(audio_files), 512), dtype='float32')
         
         for i in tqdm(range(0, len(audio_files), BATCH_SIZE), desc="Extracting Audio"):
             batch_paths = [str(p) for p in audio_files[i:i + BATCH_SIZE]]
@@ -82,11 +101,14 @@ def main():
                         batch_features = clap_model.get_audio_embeddings(batch_paths)
                         if torch.is_tensor(batch_features):
                             batch_features = batch_features.cpu().numpy()
+                        # Project to 512-dim if needed
+                        if batch_features.shape[1] != 512:
+                            batch_features = project_to_512(batch_features)
                 except Exception as e:
-                    print(f"\n❌ Batch failure at index {i}: {e}")
-                    batch_features = np.zeros((len(batch_paths), feature_dim))
+                    print(f"\n[ERROR] Batch failure at index {i}: {e}")
+                    batch_features = np.zeros((len(batch_paths), 512))
             else:
-                batch_features = extract_audio_features_simple(batch_paths, target_dim=feature_dim)
+                batch_features = extract_audio_features_simple(batch_paths, target_dim=512)
 
             # L2 Normalization (Essential for retrieval)
             norms = np.linalg.norm(batch_features, axis=1, keepdims=True)
@@ -96,9 +118,9 @@ def main():
             dset[i:i + len(batch_features)] = batch_features
 
         f.attrs['method'] = 'CLAP' if use_clap else 'MFCC'
-        f.attrs['dim'] = feature_dim
+        f.attrs['dim'] = 512
 
-    print(f"\n✅ Complete! Saved {len(audio_files)} vectors ({feature_dim}d) to {OUTPUT_FILE}")
+    print(f"\n[SUCCESS] Complete! Saved {len(audio_files)} vectors (512d) to {OUTPUT_FILE}")
 
 if __name__ == "__main__":
     main()
