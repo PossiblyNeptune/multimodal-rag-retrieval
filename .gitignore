@@ -1,3 +1,14 @@
+# ===== IGNORED =====
+
+# Large binary/media files
 videos/
 extracted/
 features/
+*.h5
+
+# Old pipeline files
+src/old_*
+queries/old_*
+captions/old_*
+old_README.md
+src/0_extract_audio.py
