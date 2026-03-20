@@ -12,3 +12,17 @@ queries/old_*
 captions/old_*
 old_README.md
 src/0_extract_audio.py
+
+# Additional ad-hoc docs/scripts/results
+MidSem_report_Format.docx
+Project Outline & Plan of Work.doc
+queries/archive/
+queries/cache/
+queries/qa_answers.json
+queries/qa_judgments.json
+queries/qa_pairs.json
+queries/qa_spotcheck.csv
+src/5_generate_qa.py
+src/6_qa_evaluate.py
+src/7_qa_judge.py
+src/PLAN.MD
