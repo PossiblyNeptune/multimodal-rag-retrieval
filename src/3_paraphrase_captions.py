@@ -32,7 +32,7 @@ MODALITIES = ['video_caption', 'image_caption', 'text_caption']
 # Prompt to paraphrase captions - keep meaning, change wording
 PARAPHRASE_PROMPT = """Rephrase the following caption with different wording and phrasing, but keep the exact same meaning and length. 
 Do not add new information or lose any details. Just use different words and sentence structure.
-Return ONLY the rephrased caption, with no explanation or quotes.
+Return ONLY the rephrased caption, with no explanation or quotes. Keep the final returned caption strictly 2 or 3 sentences and 50 to 70 words long.
 
 Caption: {caption}
 
@@ -42,6 +42,17 @@ Rephrased:"""
 CAPTIONS_PATH = 'captions/generated_captions.json'
 OUTPUT_PATH = 'captions/paraphrased_captions.json'
 TRAINING_RESULTS_PATH = 'queries/training_results.json'
+
+
+def save_paraphrases(data, output_path):
+    """Write JSON atomically so progress is always persisted on disk."""
+    output_dir = os.path.dirname(output_path)
+    if output_dir:
+        os.makedirs(output_dir, exist_ok=True)
+    temp_path = output_path + '.tmp'
+    with open(temp_path, 'w') as f:
+        json.dump(data, f, indent=2)
+    os.replace(temp_path, output_path)
 
 # ==================== HELPER FUNCTIONS ====================
 
@@ -88,6 +99,8 @@ def paraphrase_with_ollama(caption, max_retries=3):
 print("="*70)
 print("PARAPHRASING TEST VIDEO CAPTIONS WITH OLLAMA")
 print("="*70)
+print(f"Working directory: {os.getcwd()}")
+print(f"Output file: {os.path.abspath(OUTPUT_PATH)}")
 
 # Load training results to get test video list
 print("\nLoading test video list from training results...")
@@ -173,7 +186,6 @@ paraphrased_captions = dict(existing_paraphrases)  # Start from existing data
 failed_count = 0
 success_count = 0
 skipped_count = 0
-vids_since_save = 0
 
 with tqdm(total=total_captions, desc="Paraphrasing progress") as pbar:
     for vid in remaining_videos:
@@ -208,10 +220,10 @@ with tqdm(total=total_captions, desc="Paraphrasing progress") as pbar:
                 paraphrased_captions[vid][modality] = paraphrase
                 success_count += 1
             else:
-                # Fallback: use original if paraphrase fails
-                paraphrased_captions[vid][modality] = caption
+                # Do not fallback to original text; mark missing paraphrase explicitly
+                paraphrased_captions[vid][modality] = "NA"
                 failed_count += 1
-                print(f"\n  ⚠ Failed to paraphrase {vid}/{modality}, using original")
+                print(f"\n  ⚠ Failed to paraphrase {vid}/{modality}, set to NA")
             
             pbar.update(1)
             time.sleep(0.5)  # Spacing between requests
@@ -220,12 +232,9 @@ with tqdm(total=total_captions, desc="Paraphrasing progress") as pbar:
             if (success_count + failed_count) % 20 == 0:
                 pbar.set_description(f"Paraphrasing ({success_count} ok, {failed_count} fail, {skipped_count} skip)")
         
-        # Save incrementally every 10 videos
-        vids_since_save += 1
-        if vids_since_save >= 10:
-            with open(OUTPUT_PATH, 'w') as f:
-                json.dump(paraphrased_captions, f, indent=2)
-            vids_since_save = 0
+        # Save after every processed video so progress is visible immediately
+        save_paraphrases(paraphrased_captions, OUTPUT_PATH)
+        pbar.set_postfix_str(f"saved={len(paraphrased_captions)}")
 
 # ==================== SAVE PARAPHRASED CAPTIONS ====================
 
@@ -233,8 +242,7 @@ print("\n" + "="*70)
 print("SAVING PARAPHRASED CAPTIONS")
 print("="*70)
 
-with open(OUTPUT_PATH, 'w') as f:
-    json.dump(paraphrased_captions, f, indent=2)
+save_paraphrases(paraphrased_captions, OUTPUT_PATH)
 
 total_paraphrased = sum(1 for v in paraphrased_captions if all(paraphrased_captions[v].get(m) for m in MODALITIES))
 test_paraphrased = sum(1 for v in test_videos if v in paraphrased_captions and all(paraphrased_captions[v].get(m) for m in MODALITIES))
@@ -244,7 +252,7 @@ print(f"  Total paraphrased videos in file: {total_paraphrased}")
 print(f"  New this run: {success_count} captions across {len(remaining_videos)} videos")
 print(f"  Skipped (already done): {skipped_count}")
 print(f"  Success: {success_count}")
-print(f"  Failed: {failed_count} (using originals as fallback)")
+print(f"  Failed: {failed_count} (saved as NA)")
 
 # ==================== SAMPLE OUTPUT ====================
 

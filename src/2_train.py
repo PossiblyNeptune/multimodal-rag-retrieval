@@ -21,7 +21,6 @@ import torch.nn.functional as F
 from torch.utils.data import Dataset, DataLoader
 import clip
 from tqdm import tqdm
-from sklearn.model_selection import train_test_split
 import sys
 import time
 
@@ -30,6 +29,14 @@ import time
 MODALITIES = ['video_caption', 'image_caption', 'text_caption']
 MODALITY_NAMES = ['video', 'image', 'text']
 NUM_MODALITIES = 3
+
+# Official fixed split by MSR-VTT-style index ranges
+# Train: video0..video6512 (6513 videos)
+# Val:   video6513..video7009 (497 videos)
+# Test:  video7010..video9999 (2990 videos)
+TRAIN_ID_MIN, TRAIN_ID_MAX = 0, 6512
+VAL_ID_MIN, VAL_ID_MAX = 6513, 7009
+TEST_ID_MIN, TEST_ID_MAX = 7010, 9999
 
 # Training
 EPOCHS = 150
@@ -77,15 +84,24 @@ print(f"Videos with all 3 captions: {num_videos}")
 
 # ==================== VIDEO-LEVEL SPLIT ====================
 
-print("\nSplitting at video level (70/15/15)...")
-train_vids, temp_vids = train_test_split(sorted_video_ids, test_size=0.30, random_state=42)
-val_vids, test_vids = train_test_split(temp_vids, test_size=0.5, random_state=42)
+print("\nSplitting with fixed index ranges (official protocol)...")
+
+def parse_video_id(vid):
+    # Expected format: video1234
+    return int(vid.replace('video', ''))
+
+train_vids = [v for v in sorted_video_ids if TRAIN_ID_MIN <= parse_video_id(v) <= TRAIN_ID_MAX]
+val_vids = [v for v in sorted_video_ids if VAL_ID_MIN <= parse_video_id(v) <= VAL_ID_MAX]
+test_vids = [v for v in sorted_video_ids if TEST_ID_MIN <= parse_video_id(v) <= TEST_ID_MAX]
 
 train_indices = [vid_to_idx[v] for v in train_vids]
 val_indices = [vid_to_idx[v] for v in val_vids]
 test_indices = [vid_to_idx[v] for v in test_vids]
 
 print(f"Train: {len(train_vids)} | Val: {len(val_vids)} | Test: {len(test_vids)}")
+print(f"Ranges: Train video{TRAIN_ID_MIN}-video{TRAIN_ID_MAX}, "
+    f"Val video{VAL_ID_MIN}-video{VAL_ID_MAX}, "
+    f"Test video{TEST_ID_MIN}-video{TEST_ID_MAX}")
 
 # ==================== PRECOMPUTE CLIP EMBEDDINGS ====================
 
@@ -749,6 +765,12 @@ results = {
         'train_videos': len(train_indices),
         'val_videos': len(val_indices),
         'test_videos': len(test_indices),
+        'split_protocol': 'fixed_index_ranges',
+        'split_ranges': {
+            'train': [TRAIN_ID_MIN, TRAIN_ID_MAX],
+            'val': [VAL_ID_MIN, VAL_ID_MAX],
+            'test': [TEST_ID_MIN, TEST_ID_MAX],
+        },
         'epochs_trained': best_epoch,
         'training_time_seconds': training_time,
         'embedding_noise_std': EMBEDDING_NOISE_STD,
@@ -773,6 +795,7 @@ results = {
         }
         for i in range(len(history['train_loss']))
     ],
+    'train_videos': [idx_to_vid[i] for i in train_indices],
     'test_videos': [idx_to_vid[i] for i in test_indices],
     'val_videos': [idx_to_vid[i] for i in val_indices],
 }

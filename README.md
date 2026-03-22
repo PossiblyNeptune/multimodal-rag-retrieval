@@ -99,14 +99,21 @@ So caption generation coverage is now complete for the 10K ID space.
 
 From queries/training_results.json and queries/evaluation_results.json:
 
-- The latest saved run is still a 5,000-video train/eval run.
-- Split in that saved run: 3500 / 750 / 750 (70/15/15).
-- Evaluation DB size in saved results: 5000.
+- The latest saved run is a 10,000-video train/eval run.
+- Split in saved results: 6513 / 497 / 2990 (fixed index ranges).
+- Evaluation DB size in saved results: 10000.
+
+From current code in src/2_train.py (newly implemented split protocol):
+
+- Splitting is now fixed by index ranges (official-style), not random train_test_split.
+- Train: video0 to video6512 (6513 videos)
+- Val: video6513 to video7009 (497 videos)
+- Test: video7010 to video9999 (2990 videos)
 
 This means:
 
 - Coverage is 10K complete in captions.
-- Published metrics below correspond to the latest saved 5K run files unless you retrain and reevaluate now.
+- Published metrics below correspond to the latest saved 10K run files with the fixed split.
 
 ---
 
@@ -190,10 +197,10 @@ Training data construction:
 
 - Loads captions/generated_captions.json.
 - Keeps only videos where all 3 modality captions are present.
-- Splits at video level with train_test_split random_state=42:
-  - 70 percent train
-  - 15 percent val
-  - 15 percent test
+- Splits using fixed index ranges (official-style protocol):
+  - Train: video0 to video6512
+  - Val: video6513 to video7009
+  - Test: video7010 to video9999
 
 Feature pipeline:
 
@@ -253,7 +260,7 @@ Behavior:
 - Loads test video IDs from queries/training_results.json.
 - Paraphrases only 3 modalities (video/image/text).
 - Uses Ollama generate endpoint with gpt-oss:20b-cloud.
-- Falls back to original text if paraphrase fails.
+- On paraphrase failure, stores "NA" (does not fall back to original text).
 - Saves incrementally with resume support.
 
 Output:
@@ -323,48 +330,48 @@ These values are from the latest saved run in queries/training_results.json and 
 
 ### 7.1 Training Summary
 
-- Videos used: 5000
-- Split: 3500 train / 750 val / 750 test
-- Best epoch: 12
-- Best val MRR@10: 0.9079
-- Final learned temperature: 0.1887
-- Training time: 359.1 sec
+- Videos used: 10000
+- Split: 6513 train / 497 val / 2990 test
+- Best epoch: 9
+- Best val MRR@10: 0.8575
+- Final learned temperature: 0.1988
+- Training time: 335.6 sec
 
 ### 7.2 Single-Query Retrieval
 
 | Metric | Model | Uniform Baseline |
 |---|---:|---:|
-| MRR@5 | 0.8194 | 0.6842 |
-| MRR@10 | 0.8233 | 0.6906 |
-| Recall@5 | 0.8773 | 0.7942 |
-| Recall@10 | 0.9062 | 0.8422 |
-| Recall@20 | 0.9320 | 0.8911 |
-| Mean Rank | 12.25 | 21.61 |
+| MRR@5 | 0.7363 | 0.6073 |
+| MRR@10 | 0.7420 | 0.6164 |
+| Recall@5 | 0.8077 | 0.7247 |
+| Recall@10 | 0.8504 | 0.7928 |
+| Recall@20 | 0.8874 | 0.8476 |
+| Mean Rank | 34.96 | 45.65 |
 
 ### 7.3 Mixed Multi-Video Retrieval
 
 | Metric | Model | Uniform Baseline |
 |---|---:|---:|
-| MRR@5 | 0.1771 | 0.0859 |
-| MRR@10 | 0.1865 | 0.0927 |
-| Recall@5 | 0.2823 | 0.1416 |
-| Recall@10 | 0.3519 | 0.1930 |
-| Recall@20 | 0.4214 | 0.2606 |
-| Mean Rank | 276.68 | 393.93 |
+| MRR@5 | 0.1533 | 0.0635 |
+| MRR@10 | 0.1614 | 0.0695 |
+| Recall@5 | 0.2379 | 0.1040 |
+| Recall@10 | 0.2969 | 0.1493 |
+| Recall@20 | 0.3551 | 0.2047 |
+| Mean Rank | 597.17 | 731.50 |
 
 ### 7.4 Per-Modality Single-Query MRR@10
 
 | Query Modality | Model | Baseline |
 |---|---:|---:|
-| Video | 0.8041 | 0.6735 |
-| Image | 0.9945 | 0.7703 |
-| Text | 0.6712 | 0.6281 |
+| Video | 0.5968 | 0.5834 |
+| Image | 0.9875 | 0.6921 |
+| Text | 0.6417 | 0.5738 |
 
 ### 7.5 Mean Learned Weights by Query Type (Training Results)
 
-- Video query -> [0.4867, 0.2755, 0.2378]
-- Image query -> [0.0500, 0.8978, 0.0522]
-- Text query -> [0.2356, 0.3116, 0.4528]
+- Video query -> [0.3886, 0.3709, 0.2405]
+- Image query -> [0.0517, 0.8980, 0.0503]
+- Text query -> [0.1496, 0.3614, 0.4889]
 
 Interpretation:
 
@@ -416,10 +423,10 @@ Evaluates whether learned weighting remains useful when query signal is diluted 
 
 ## 10) Reproducibility and Practical Notes
 
-- Random split seed is fixed in training code (random_state=42).
+- Training split is fixed by video ID ranges (video0-6512 / video6513-7009 / video7010-9999).
 - Triplet sampling seed is fixed in evaluation (MIXED_RANDOM_SEED=123).
-- If you now retrain with full 10K complete captions, expected split is approximately 7000/1500/1500.
-- Current metric tables above remain tied to the latest saved 5K artifact files.
+- With full 10K complete captions and the fixed split protocol, expected counts are 6513/497/2990.
+- Current metric tables above are tied to the latest saved 10K fixed-split artifact files.
 
 ---
 
