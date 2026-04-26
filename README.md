@@ -1,4 +1,4 @@
-# Multimodal GraphRAG: Query-Adaptive Modality Weighting for Video Retrieval
+# Multimodal RAG: Query-Adaptive Modality Weighting for Video Retrieval
 
 ## 1) Project Overview
 
@@ -428,41 +428,3 @@ Evaluates whether learned weighting remains useful when query signal is diluted 
 - With full 10K complete captions and the fixed split protocol, expected counts are 6513/497/2990.
 - Current metric tables above are tied to the latest saved 10K fixed-split artifact files.
 
----
-
-## 11) Dependencies
-
-- Python 3.8+
-- PyTorch
-- OpenAI CLIP package
-- OpenCV
-- NumPy
-- scikit-learn
-- tqdm
-- matplotlib
-- requests
-- Ollama (for caption generation and paraphrasing scripts)
-
----
-
-## 12) Troubleshooting
-
-1. 401 Unauthorized from Ollama cloud models
-
-Cause: cloud credential/quota issue, not local script logic.
-
-2. Caption generation interruption
-
-Safe to rerun; src/1_caption_gen.py resumes from captions/generated_captions.json.
-
-3. Paraphrase interruption
-
-Safe to rerun; src/3_paraphrase_captions.py resumes and skips completed entries.
-
-4. Model load mismatch
-
-Ensure src/trained_model.pt was produced by current src/2_train.py architecture.
-
----
-
-This README is intentionally aligned with the current repository scripts and current saved result artifacts.
